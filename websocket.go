@@ -300,8 +300,8 @@ func (ws *WebSocket) Unsubscribe(path string) error {
 // RPC sends an RPC request to the DHD device.
 //
 // This method is synchronous. It sends the request and waits for the reply.
-func (ws *WebSocket) RPC(payload any) (any, error) {
-	return ws.RequestAndWaitForPayload(NewRPCRequest(payload))
+func (ws *WebSocket) RPC(method string, payload map[string]any) (any, error) {
+	return ws.RequestAndWaitForPayload(NewRPCRequest(method, payload))
 }
 
 // RegisterExtList sends a "registerextlist" RPC request to the DHD device.

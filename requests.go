@@ -52,8 +52,19 @@ func NewUnsubscribeRequest(path string) Request {
 	}
 }
 
-// NewRPCRequest creates an RPC request with the given payload.
-func NewRPCRequest(payload any) Request {
+// NewRPCRequest creates an RPC request with the given method and params.
+func NewRPCRequest(method string, params map[string]any) Request {
+	// Method field is always being used
+	payload := map[string]any{
+		"method": method,
+	}
+
+	// Add params only if they are provided
+	if params != nil {
+		payload["params"] = params
+	}
+
+	// Create the request
 	return Request{
 		"method":  "rpc",
 		"payload": payload,
@@ -62,22 +73,20 @@ func NewRPCRequest(payload any) Request {
 
 // NewExtListRegisterRequest creates an RPC request to register an external button list.
 func NewExtListRegisterRequest(list int) Request {
-	return NewRPCRequest(map[string]any{
-		"method": "registerextlist",
-		"params": map[string]any{
+	return NewRPCRequest("registerextlist",
+		map[string]any{
 			"list": list,
 		},
-	})
+	)
 }
 
 // NewExtListUnregisterRequest creates an RPC request to unregister an external button list.
 func NewExtListUnregisterRequest(list int) Request {
-	return NewRPCRequest(map[string]any{
-		"method": "unregisterextlist",
-		"params": map[string]any{
+	return NewRPCRequest("unregisterextlist",
+		map[string]any{
 			"list": list,
 		},
-	})
+	)
 }
 
 // ExtListEntry represents an entry in an external button list
@@ -103,19 +112,11 @@ func NewSetExtListRequest(list int, entries []ExtListEntry, selectedEntry int) R
 		params["select"] = selectedEntry
 	}
 
-	// Create the RPC request payload
-	payload := map[string]any{
-		"method": "setextlist",
-		"params": params,
-	}
-
 	// Create and return the RPC request
-	return NewRPCRequest(payload)
+	return NewRPCRequest("setextlist", params)
 }
 
 // NewGetAccessRequest creates an RPC request to get and subscribe to the access state.
 func NewGetAccessRequest() Request {
-	return NewRPCRequest(map[string]any{
-		"method": "getaccess",
-	})
+	return NewRPCRequest("getaccess", nil)
 }
