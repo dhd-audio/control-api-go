@@ -1,4 +1,4 @@
-module github.com/dhd-audio/control-api-go
+module github.com/dhd-audio/control-api-go/v2
 
 go 1.23.2
 

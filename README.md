@@ -6,20 +6,20 @@ We built this library to help our customers kickstart their API projects with th
 
 Control API requires DHD XC3/XD3/X3 IP Cores with a minimum firmware version 10.3.
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/dhd-audio/control-api-go.svg)](https://pkg.go.dev/github.com/dhd-audio/control-api-go)
+[![Go Reference](https://pkg.go.dev/badge/github.com/dhd-audio/control-api-go/v2.svg)](https://pkg.go.dev/github.com/dhd-audio/control-api-go/v2)
 
 ## Quick Start
 
 ### Install
  
 ````bash
-go get github.com/dhd-audio/control-api-go
+go get github.com/dhd-audio/control-api-go/v2
 ````
 
 ### Import
 
 ````go
-import controlapi "github.com/dhd-audio/control-api-go"
+import controlapi "github.com/dhd-audio/control-api-go/v2"
 ````
 
 ### Create Client
