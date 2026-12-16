@@ -564,7 +564,9 @@ func (ws *WebSocket) Run(eventChannel chan any) {
 			}
 
 			// Send raw message to event handler
-			eventChannel <- MessageEvent{Message: rm.msg, Raw: rm.raw}
+			if eventChannel != nil {
+				eventChannel <- MessageEvent{Message: rm.msg, Raw: rm.raw}
+			}
 
 			// Decode message
 			var m WebSocketMessage

@@ -78,7 +78,8 @@ func TestReplyError(t *testing.T) {
 
 // newTestServer starts a WebSocket server that answers each request with the
 // text returned by reply, after first sending a malformed (non-JSON) frame.
-func newTestServer(t *testing.T, reply func(msgID string) string) *WebSocket {
+// Run is started with an event channel unless withEvents is false.
+func newTestServer(t *testing.T, withEvents bool, reply func(msgID string) string) *WebSocket {
 	t.Helper()
 	upgrader := websocket.Upgrader{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -103,11 +104,14 @@ func newTestServer(t *testing.T, reply func(msgID string) string) *WebSocket {
 	if err := ws.Connect(); err != nil {
 		t.Fatal(err)
 	}
-	events := make(chan any, 100)
-	go func() {
-		for range events {
-		}
-	}()
+	var events chan any
+	if withEvents {
+		events = make(chan any, 100)
+		go func() {
+			for range events {
+			}
+		}()
+	}
 	go ws.Run(events)
 	t.Cleanup(func() { ws.Close() })
 	return ws
@@ -121,7 +125,7 @@ func rawTestReply(msgID string) string {
 }
 
 func TestRPCRaw(t *testing.T) {
-	ws := newTestServer(t, rawTestReply)
+	ws := newTestServer(t, true, rawTestReply)
 
 	// Two calls: the malformed frame before each reply must be skipped
 	for i := 0; i < 2; i++ {
@@ -137,7 +141,7 @@ func TestRPCRaw(t *testing.T) {
 
 func TestRequestAndWaitRaw(t *testing.T) {
 	var sent string
-	ws := newTestServer(t, func(msgID string) string {
+	ws := newTestServer(t, true, func(msgID string) string {
 		sent = rawTestReply(msgID)
 		return sent
 	})
@@ -152,7 +156,7 @@ func TestRequestAndWaitRaw(t *testing.T) {
 }
 
 func TestRPCRawError(t *testing.T) {
-	ws := newTestServer(t, func(msgID string) string {
+	ws := newTestServer(t, true, func(msgID string) string {
 		return `{"method":"rpc","msgID":"` + msgID + `","success":false,` +
 			`"payload":{"method":"setsnapshot","error":{"code":1300,"message":"invalid snapshot"}}}`
 	})
@@ -160,5 +164,17 @@ func TestRPCRawError(t *testing.T) {
 	_, err := ws.RPCRaw("setsnapshot", nil)
 	if err == nil || err.Error() != "API error 1300: invalid snapshot" {
 		t.Errorf("err = %v, want API error 1300: invalid snapshot", err)
+	}
+}
+
+func TestRunWithoutEventChannel(t *testing.T) {
+	ws := newTestServer(t, false, rawTestReply)
+
+	got, err := ws.RPCRaw("getsnapshot", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != rawTestResult {
+		t.Errorf("RPCRaw() = %s, want %s", got, rawTestResult)
 	}
 }
