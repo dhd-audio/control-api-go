@@ -236,12 +236,27 @@ func (ws *WebSocket) RequestAndWait(request Request) (WebSocketMessage, error) {
 	select {
 	case reply := <-replyChannel:
 		if !reply.Success {
-			return WebSocketMessage{}, reply.Error
+			return WebSocketMessage{}, replyError(reply)
 		}
 		return reply, nil
 	case <-time.After(timeout):
 		return WebSocketMessage{}, ErrAwaitTimeout
 	}
+}
+
+// replyError returns the error of a failed reply: the top-level "error" object,
+// or, if that is empty, the "error" object inside the payload (used by RPC replies).
+func replyError(m WebSocketMessage) WebSocketMessageError {
+	if m.Error.Code != 0 || m.Error.Message != "" {
+		return m.Error
+	}
+	if p, ok := m.Payload.(map[string]any); ok {
+		var e WebSocketMessageError
+		if err := mapstructure.Decode(p["error"], &e); err == nil {
+			return e
+		}
+	}
+	return m.Error
 }
 
 // RequestAndWaitForPayload sends a request to the DHD device, and waits for a reply.
