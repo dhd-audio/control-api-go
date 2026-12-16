@@ -124,6 +124,12 @@ err := ws.Unsubscribe("/audio/mixers/0")
 Additional methods are available for RPC requests. Please see the
 package documentation for details.
 
+`RPC()` returns a decoded result, which loses the key order and number formatting of the device's reply. If a result must be sent back to the device unchanged (for example a `getsnapshot` result passed to `setsnapshot`), use `RPCRaw()`, which returns the `result` part of the reply exactly as received, as a `json.RawMessage`:
+
+````go
+result, err := ws.RPCRaw("getsnapshot", map[string]any{"id": "..."})
+````
+
 ### Raw Synchronous Requests
 
 In Control API, a request is a JSON object that follows a particular structure. Interally, we define the type `Request` to represent an arbitrary request. When being sent over the WebSockt, the request object is marshalled to JSON.
@@ -176,8 +182,8 @@ If a `chan any` is supplied during the creation of the WebSocket, the `Run()` me
 
 In particular, the following events will occur:
 
-* `MessageEvent`: Raw JSON message (unmarshalled to `map[string]any`) as received from the WebSocket.
-* `WebSocketMessage` (defined in [websocket.go](websocket.go)) - the same  as `MessageEvent`, but the message is already unmarshalled into a `WebSocketMessage` object.
+* `MessageEvent`: Raw JSON message (unmarshalled to `map[string]any`) as received from the WebSocket. Its `Raw` field holds the original bytes of the message.
+* `WebSocketMessage` (defined in [websocket.go](websocket.go)) - the same  as `MessageEvent`, but the message is already unmarshalled into a `WebSocketMessage` object. It also carries the original bytes in its `Raw` field.
 * `NodeValueEvent`: This event reports the value of a node in the parameter tree. It occurs when the reply to a "get" request is received, as well as when the device reports the change of a node in any of the subscribed sub-trees. The event only carries a single node and value.  If the device reports multiple nodes and values in a single WebSocket message, a separate `NodeValueEvent` is generated for each single node.
 
 See [events.go](events.go) for the full reference of all possible events and their fields.

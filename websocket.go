@@ -3,6 +3,7 @@ package dhdcontrolapi
 import (
 	"crypto/tls"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -67,6 +68,15 @@ type WebSocketMessage struct {
 	Payload any                   `mapstructure:"payload"`
 	Success bool                  `mapstructure:"success"`
 	Error   WebSocketMessageError `mapstructure:"error"`
+
+	// Raw is the message exactly as received from the device.
+	Raw json.RawMessage `mapstructure:"-"`
+}
+
+// rawMessage is a message read from the WebSocket, both as received and decoded.
+type rawMessage struct {
+	raw []byte
+	msg map[string]any
 }
 
 // webSocketRPCReplyPayload is the unmarshalled payload of an RPC reply message.
@@ -314,9 +324,36 @@ func (ws *WebSocket) Unsubscribe(path string) error {
 
 // RPC sends an RPC request to the DHD device.
 //
+// The returned result is decoded, so re-encoding it does not reproduce the
+// device's original text (key order and number formatting are lost).
+// Use RPCRaw for replies that must be sent back to the device unchanged.
+//
 // This method is synchronous. It sends the request and waits for the reply.
 func (ws *WebSocket) RPC(method string, payload map[string]any) (any, error) {
 	return ws.RequestAndWaitForPayload(NewRPCRequest(method, payload))
+}
+
+// RPCRaw sends an RPC request to the DHD device and returns the "result" part of the
+// reply payload exactly as the device sent it, with key order and number formatting kept.
+//
+// Use it for replies that must go back to the device unchanged, such as
+// the result of getsnapshot that is later passed to setsnapshot.
+//
+// This method is synchronous. It sends the request and waits for the reply.
+func (ws *WebSocket) RPCRaw(method string, params map[string]any) (json.RawMessage, error) {
+	reply, err := ws.RequestAndWait(NewRPCRequest(method, params))
+	if err != nil {
+		return nil, err
+	}
+	var envelope struct {
+		Payload struct {
+			Result json.RawMessage `json:"result"`
+		} `json:"payload"`
+	}
+	if err := json.Unmarshal(reply.Raw, &envelope); err != nil {
+		return nil, err
+	}
+	return envelope.Payload.Result, nil
 }
 
 // RegisterExtList sends a "registerextlist" RPC request to the DHD device.
@@ -499,16 +536,20 @@ func (ws *WebSocket) Run(eventChannel chan any) {
 	})
 
 	// Read messages in a separate goroutine
-	readQueue := make(chan map[string]any, 100)
+	readQueue := make(chan rawMessage, 100)
 	go func() {
 		for {
-			var msg map[string]any
-			err := ws.conn.ReadJSON(&msg)
+			_, data, err := ws.conn.ReadMessage()
 			if err != nil {
 				close(readQueue)
 				return
 			}
-			readQueue <- msg
+			// Skip messages that are not valid JSON objects
+			var msg map[string]any
+			if err := json.Unmarshal(data, &msg); err != nil {
+				continue
+			}
+			readQueue <- rawMessage{raw: data, msg: msg}
 		}
 	}()
 
@@ -516,21 +557,22 @@ func (ws *WebSocket) Run(eventChannel chan any) {
 	for {
 
 		select {
-		case msg, ok := <-readQueue:
+		case rm, ok := <-readQueue:
 			// Channel closed? Exit
 			if !ok {
 				return
 			}
 
 			// Send raw message to event handler
-			eventChannel <- MessageEvent{Message: msg}
+			eventChannel <- MessageEvent{Message: rm.msg, Raw: rm.raw}
 
 			// Decode message
 			var m WebSocketMessage
-			err := mapstructure.Decode(msg, &m)
+			err := mapstructure.Decode(rm.msg, &m)
 			if err != nil {
 				break
 			}
+			m.Raw = rm.raw
 
 			// Check if there is a message ID, and if so, check if it's an awaited reply
 			if m.MsgID != "" {

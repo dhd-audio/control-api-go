@@ -1,8 +1,13 @@
 package dhdcontrolapi
 
+import "encoding/json"
+
 // MessageEvent is a basic event that carries the payload of a WebSocket message
 type MessageEvent struct {
 	Message any
+
+	// Raw is the message exactly as received from the device.
+	Raw json.RawMessage
 }
 
 // NodeValueEvent is a WebSocket event that occurs when a node value changes,
